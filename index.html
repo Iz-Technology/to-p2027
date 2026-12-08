@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#075e54">
+<title>TO-P2027</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#d1d7db}
+section{height:100dvh;max-width:720px;margin:0 auto;display:flex;flex-direction:column;background:#efeae2}
+#login{justify-content:center;padding:28px;background:#fff}
+#login h1{margin:0 0 4px;color:#075e54;font-size:1.6rem}
+#login p{margin:0 0 20px;color:#667781}
+input,button{font:inherit}
+#login input{display:block;width:100%;padding:12px;margin-bottom:12px;border:1px solid #c8d0d4;border-radius:8px}
+button{cursor:pointer}
+#login button{width:100%;padding:12px;border:0;border-radius:8px;background:#128c7e;color:#fff;font-weight:600}
+#err{color:#b3261e;min-height:1.4em;margin:8px 0 0}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#075e54;color:#fff}
+header b{font-size:1.05rem}
+header small{display:block;opacity:.8}
+header button{background:none;border:1px solid #ffffff80;color:#fff;border-radius:6px;padding:6px 10px}
+#list{flex:1;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:4px}
+.m{max-width:80%;padding:6px 10px 4px;border-radius:8px;background:#fff;box-shadow:0 1px 1px #0002;align-self:flex-start;overflow-wrap:anywhere}
+.m.me{background:#d9fdd3;align-self:flex-end}
+.m .n{font-size:.78rem;font-weight:600;color:#128c7e}
+.m .t{font-size:.68rem;color:#667781;text-align:right;margin-left:12px;float:right;margin-top:6px}
+.m span.x{white-space:pre-wrap}
+#empty{margin:auto;color:#667781;background:#fff;padding:8px 14px;border-radius:8px}
+form{display:flex;gap:8px;padding:8px;background:#f0f2f5}
+form input{flex:1;padding:11px 14px;border:0;border-radius:22px}
+form button{width:44px;height:44px;border:0;border-radius:50%;background:#128c7e;color:#fff;font-size:1.2rem}
+:focus-visible{outline:2px solid #128c7e;outline-offset:2px}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <h1>TO-P2027</h1>
+  <p>Masuk dengan akun yang sudah didaftarkan.</p>
+  <form id="lf" style="background:none;padding:0;display:block">
+    <input id="em" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="pw" type="password" placeholder="Kata sandi" autocomplete="current-password" required>
+    <button type="submit">Masuk</button>
+    <p id="err" role="alert"></p>
+  </form>
+</section>
+
+<section id="chat" hidden>
+  <header>
+    <div><b>TO-P2027</b><small id="me"></small></div>
+    <button id="out" type="button">Keluar</button>
+  </header>
+  <div id="list"><div id="empty">Belum ada pesan. Kirim pesan pertama.</div></div>
+  <form id="mf">
+    <input id="tx" placeholder="Ketik pesan" autocomplete="off" maxlength="1000" required>
+    <button type="submit" aria-label="Kirim">➤</button>
+  </form>
+</section>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getFirestore,collection,addDoc,query,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyD1u3C-50k0pRpxMKpTGk0c7S5OnRnAkF8",
+  authDomain:"to-p2027.firebaseapp.com",
+  projectId:"to-p2027",
+  storageBucket:"to-p2027.firebasestorage.app",
+  messagingSenderId:"1029359719545",
+  appId:"1:1029359719545:web:1ef1d80355f98d14fab0a8"
+});
+const auth=getAuth(app), db=getFirestore(app);
+const $=id=>document.getElementById(id);
+let unsub=null;
+
+const nameOf=u=>(u.email||"pengguna").split("@")[0];
+
+$("lf").addEventListener("submit",async e=>{
+  e.preventDefault(); $("err").textContent="";
+  try{ await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value); }
+  catch{ $("err").textContent="Email atau kata sandi salah. Periksa lalu coba lagi."; }
+});
+$("out").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,user=>{
+  if(unsub){unsub();unsub=null;}
+  $("login").hidden=!!user; $("chat").hidden=!user;
+  if(!user) return;
+  $("me").textContent="Masuk sebagai "+nameOf(user);
+  const q=query(collection(db,"messages"),orderBy("createdAt","asc"),limit(200));
+  unsub=onSnapshot(q,snap=>{
+    const list=$("list"); list.textContent="";
+    if(snap.empty){
+      const d=document.createElement("div"); d.id="empty"; d.textContent="Belum ada pesan. Kirim pesan pertama.";
+      list.append(d); return;
+    }
+    snap.forEach(doc=>{
+      const m=doc.data({serverTimestamps:"estimate"});
+      const el=document.createElement("div");
+      el.className="m"+(m.uid===user.uid?" me":"");
+      if(m.uid!==user.uid){const n=document.createElement("div");n.className="n";n.textContent=m.name;el.append(n);}
+      const x=document.createElement("span");x.className="x";x.textContent=m.text;
+      const t=document.createElement("span");t.className="t";
+      t.textContent=m.createdAt?m.createdAt.toDate().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}):"";
+      el.append(x,t); list.append(el);
+    });
+    list.scrollTop=list.scrollHeight;
+  },()=>{ $("list").textContent="Pesan tidak bisa dimuat. Pastikan akun Anda terdaftar di Rules."; });
+});
+
+$("mf").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const text=$("tx").value.trim(), u=auth.currentUser;
+  if(!text||!u) return;
+  $("tx").value="";
+  try{ await addDoc(collection(db,"messages"),{text,uid:u.uid,name:nameOf(u),createdAt:serverTimestamp()}); }
+  catch{ $("tx").value=text; alert("Pesan gagal terkirim. Periksa Rules dan koneksi Anda."); }
+});
+</script>
+</body>
+</html>
